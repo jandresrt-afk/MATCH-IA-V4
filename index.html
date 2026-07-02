@@ -1,0 +1,2104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MATCH IA Online — Quiz Battle Multijugador</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   ROBUST CDN LOADER — Multiple fallbacks with retry logic
+   Tries multiple CDN sources, with exponential backoff
+═══════════════════════════════════════════════════════════════ */
+(function(){
+  window.__libLoadStatus = { peerjs: false, qrcode: false, errors: [] };
+
+  function loadScript(urls, checkGlobal, timeout, name) {
+    return new Promise((resolve) => {
+      let urlIdx = 0;
+      function tryNext() {
+        if (window[checkGlobal] !== undefined && window[checkGlobal] !== null) {
+          window.__libLoadStatus[name] = true;
+          resolve(true);
+          return;
+        }
+        if (urlIdx >= urls.length) {
+          window.__libLoadStatus.errors.push(name + ' falló todos los CDN');
+          resolve(false);
+          return;
+        }
+        const url = urls[urlIdx++];
+        const s = document.createElement('script');
+        s.src = url;
+        s.async = false;
+        let resolved = false;
+        const to = setTimeout(() => {
+          if (resolved) return;
+          resolved = true;
+          window.__libLoadStatus.errors.push(name + ' timeout: ' + url);
+          s.remove();
+          tryNext();
+        }, timeout);
+        s.onload = () => {
+          if (resolved) return;
+          resolved = true;
+          clearTimeout(to);
+          if (window[checkGlobal] !== undefined && window[checkGlobal] !== null) {
+            window.__libLoadStatus[name] = true;
+            resolve(true);
+          } else {
+            window.__libLoadStatus.errors.push(name + ' cargó pero global no existe: ' + url);
+            tryNext();
+          }
+        };
+        s.onerror = () => {
+          if (resolved) return;
+          resolved = true;
+          clearTimeout(to);
+          window.__libLoadStatus.errors.push(name + ' error cargando: ' + url);
+          s.remove();
+          tryNext();
+        };
+        document.head.appendChild(s);
+      }
+      tryNext();
+    });
+  }
+
+  // Multiple CDN fallbacks for PeerJS
+  const peerCDNs = [
+    'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js',
+    'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js',
+    'https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js',
+    'https://cdn.jsdelivr.net/npm/peerjs/dist/peerjs.min.js',
+  ];
+
+  // Multiple CDN fallbacks for qrcode-generator
+  const qrCDNs = [
+    'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js',
+    'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js',
+    'https://cdn.jsdelivr.net/gh/kazuhikoarase/qrcode-generator@master/js/qrcode.js',
+  ];
+
+  window.__libsReady = Promise.all([
+    loadScript(peerCDNs, 'Peer', 8000, 'peerjs'),
+    loadScript(qrCDNs, 'qrcode', 6000, 'qrcode'),
+  ]).then(([peerOk, qrOk]) => {
+    console.log('Libs loaded:', { peerOk, qrOk, status: window.__libLoadStatus });
+    return { peerOk, qrOk };
+  });
+})();
+</script>
+<style>
+  :root{
+    --pink:#FE3C72; --pink-dark:#D62E5A;
+    --gold:#FFD43B; --mint:#4ECDC4;
+    --navy:#0B0B23; --navy-2:#171735;
+    --cream:#FFF8F0; --gray:#9A9AB4;
+    --green:#22C55E; --red:#EF4444;
+    --orange:#FB923C; --purple:#A78BFA;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{min-height:100%;overflow-x:hidden}
+  body{
+    font-family:'DM Sans',system-ui,sans-serif;
+    background:var(--navy);
+    color:var(--cream);
+    overflow-x:hidden;
+  }
+  .display{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;letter-spacing:-0.02em;line-height:1}
+  body::before{
+    content:'';position:fixed;inset:0;
+    background:
+      radial-gradient(circle at 20% 30%, rgba(254,60,114,0.12) 0%, transparent 40%),
+      radial-gradient(circle at 80% 70%, rgba(78,205,196,0.08) 0%, transparent 40%);
+    pointer-events:none;z-index:0;
+  }
+  .app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+
+  /* ───── TOP BAR ───── */
+  .topbar{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:14px 24px;border-bottom:1px solid rgba(255,255,255,0.08);
+    background:rgba(11,11,35,0.7);backdrop-filter:blur(10px);
+    position:sticky;top:0;z-index:50;
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px}
+  .brand-mark{
+    width:30px;height:30px;border-radius:8px;
+    background:linear-gradient(135deg,var(--pink) 0%,var(--gold) 100%);
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;color:white;font-size:16px;
+  }
+  .top-status{
+    padding:5px 12px;border-radius:999px;
+    background:rgba(254,60,114,0.15);color:var(--pink);
+    font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;
+  }
+  .top-status.live{background:rgba(34,197,94,0.18);color:var(--green)}
+  .top-status.warning{background:rgba(255,212,59,0.18);color:var(--gold)}
+
+  /* ───── SCREENS ───── */
+  .screen{display:none;flex:1;flex-direction:column;animation:fadeIn 0.4s ease;padding:24px}
+  .screen.active{display:flex}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+  /* ───── WELCOME / HOST CHOICE ───── */
+  .welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;flex:1;max-width:780px;margin:0 auto;padding:40px 20px}
+  .welcome-eyebrow{font-size:11px;letter-spacing:0.3em;color:var(--pink);font-weight:700;margin-bottom:14px;text-transform:uppercase}
+  .welcome-title{font-size:clamp(40px,6.5vw,82px);margin-bottom:14px;background:linear-gradient(135deg,var(--cream) 0%,var(--pink) 60%,var(--gold) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .welcome-sub{font-size:clamp(14px,1.4vw,17px);color:var(--gray);max-width:580px;margin-bottom:32px;line-height:1.55}
+  .start-btn{
+    padding:18px 46px;border-radius:999px;
+    background:linear-gradient(135deg,var(--pink) 0%,var(--pink-dark) 100%);
+    color:white;font-weight:800;font-size:15px;letter-spacing:0.05em;
+    border:none;cursor:pointer;font-family:inherit;text-transform:uppercase;
+    box-shadow:0 14px 40px -10px rgba(254,60,114,0.6);
+    transition:transform 0.2s,box-shadow 0.2s;
+  }
+  .start-btn:hover{transform:translateY(-2px);box-shadow:0 20px 50px -10px rgba(254,60,114,0.8)}
+  .start-btn:disabled{opacity:0.5;cursor:not-allowed}
+
+  /* ───── LOBBY (HOST) ───── */
+  .lobby{display:grid;grid-template-columns:1fr 1fr;gap:32px;max-width:1200px;margin:0 auto;width:100%;flex:1;align-items:center}
+  @media (max-width:880px){.lobby{grid-template-columns:1fr}}
+
+  .lobby-left{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+  .lobby-eyebrow{font-size:11px;letter-spacing:0.3em;color:var(--gray);font-weight:700;margin-bottom:14px;text-transform:uppercase}
+  .lobby-code-label{font-size:13px;color:var(--gray);margin-bottom:8px;font-weight:600}
+  .lobby-code{
+    font-family:'Bricolage Grotesque';font-weight:800;
+    font-size:clamp(60px,9vw,108px);
+    letter-spacing:0.08em;
+    background:linear-gradient(135deg,var(--gold) 0%,var(--pink) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    margin-bottom:20px;line-height:1;
+  }
+  .qr-box{
+    background:white;padding:18px;border-radius:18px;
+    box-shadow:0 20px 60px -15px rgba(0,0,0,0.5);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .qr-box img{display:block;width:240px;height:240px}
+  .lobby-url{
+    margin-top:14px;font-size:13px;color:var(--gray);
+    word-break:break-all;text-align:center;max-width:280px;
+    font-family:'Consolas','Monaco',monospace;
+    background:rgba(255,255,255,0.04);padding:8px 12px;border-radius:8px;
+  }
+
+  .lobby-right{display:flex;flex-direction:column;padding:24px}
+  .lobby-title{font-family:'Bricolage Grotesque';font-weight:800;font-size:28px;margin-bottom:10px}
+  .lobby-help{font-size:14px;color:var(--gray);margin-bottom:24px;line-height:1.5}
+  .lobby-players-count{
+    font-size:11px;letter-spacing:0.18em;text-transform:uppercase;
+    color:var(--mint);font-weight:700;margin-bottom:12px;
+  }
+  .lobby-players{
+    display:flex;flex-direction:column;gap:8px;margin-bottom:24px;
+    min-height:200px;max-height:340px;overflow-y:auto;
+  }
+  .player-chip{
+    display:flex;align-items:center;gap:12px;
+    padding:12px 14px;border-radius:12px;
+    background:rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.08);
+    animation:slideIn 0.4s ease;
+  }
+  @keyframes slideIn{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:translateX(0)}}
+  .player-chip-dot{
+    width:32px;height:32px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-weight:800;color:white;font-size:14px;
+    flex-shrink:0;
+  }
+  .player-chip-name{font-weight:600;font-size:14px;flex:1}
+  .player-chip-status{font-size:11px;color:var(--mint);font-weight:700;letter-spacing:0.05em}
+  .empty-lobby{
+    text-align:center;color:var(--gray);font-size:14px;padding:40px 20px;
+    border:1.5px dashed rgba(255,255,255,0.1);border-radius:14px;font-style:italic;
+  }
+  .lobby-actions{display:flex;gap:12px;justify-content:flex-end}
+
+  /* ───── HOST GAME (DURING QUIZ) ───── */
+  .host-game{display:flex;flex-direction:column;gap:18px;max-width:1100px;margin:0 auto;width:100%}
+  .question-header{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:0 4px;flex-wrap:wrap;gap:12px;
+  }
+  .question-meta{font-size:11px;letter-spacing:0.18em;color:var(--gold);font-weight:700;text-transform:uppercase}
+  .question-counter{font-size:13px;color:var(--gray);font-weight:600}
+  .room-mini{
+    font-family:'Bricolage Grotesque';font-weight:700;font-size:14px;
+    color:var(--gold);background:rgba(255,212,59,0.1);
+    padding:5px 12px;border-radius:8px;letter-spacing:0.08em;
+  }
+  .question-card{
+    padding:30px 36px;border-radius:22px;
+    background:linear-gradient(180deg,#1f1f44 0%,#13132e 100%);
+    border:1px solid rgba(255,255,255,0.1);
+    box-shadow:0 20px 60px -15px rgba(0,0,0,0.5);
+  }
+  .question-text{
+    font-family:'Bricolage Grotesque';font-weight:700;
+    font-size:clamp(18px,2vw,26px);line-height:1.35;margin-bottom:12px;
+  }
+  .question-text.prompt-style{
+    font-family:'DM Sans';font-weight:400;font-size:14px;
+    background:rgba(0,0,0,0.3);padding:16px 20px;border-radius:12px;
+    border-left:3px solid var(--gold);white-space:pre-wrap;line-height:1.6;
+    font-style:italic;
+  }
+  .question-context{font-size:13px;color:var(--gray);font-style:italic}
+
+  .options-grid{
+    display:grid;gap:14px;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  }
+  .option-display{
+    padding:18px 18px;border-radius:14px;
+    background:rgba(255,255,255,0.04);
+    border:1.5px solid rgba(255,255,255,0.1);
+    display:flex;align-items:center;gap:14px;
+    transition:all 0.3s ease;
+  }
+  .option-display.correct{background:rgba(34,197,94,0.18);border-color:var(--green)}
+  .option-display.revealed-wrong{opacity:0.4;filter:grayscale(0.3)}
+  .option-letter{
+    width:38px;height:38px;border-radius:10px;
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Bricolage Grotesque';font-weight:800;font-size:18px;
+    color:white;flex-shrink:0;
+  }
+  .option-label{font-weight:700;font-size:14px;flex:1}
+  .option-count{
+    font-family:'Bricolage Grotesque';font-weight:800;font-size:22px;
+    color:var(--gray);min-width:30px;text-align:right;
+  }
+  .option-display.correct .option-count{color:var(--green)}
+
+  .live-status{
+    display:flex;flex-direction:column;gap:8px;
+    padding:14px 18px;border-radius:14px;
+    background:rgba(255,255,255,0.03);
+    border:1px solid rgba(255,255,255,0.06);
+  }
+  .live-status-title{font-size:11px;letter-spacing:0.15em;color:var(--gray);font-weight:700;text-transform:uppercase;margin-bottom:6px}
+  .live-status-row{
+    display:flex;align-items:center;gap:10px;font-size:13px;
+    padding:4px 0;
+  }
+  .live-status-row.answered .live-dot{background:var(--mint)}
+  .live-status-row.waiting .live-dot{background:rgba(255,255,255,0.15);animation:pulse 1.6s ease infinite}
+  @keyframes pulse{0%,100%{opacity:0.4}50%{opacity:1}}
+  .live-dot{width:10px;height:10px;border-radius:50%}
+  .live-name{font-weight:600;flex:1}
+  .live-time{font-size:11px;color:var(--gray);font-family:'Bricolage Grotesque';font-weight:700}
+
+  .scoreboard{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;
+  }
+  .score-tile{
+    padding:14px 14px;border-radius:14px;
+    background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);
+    display:flex;flex-direction:column;
+  }
+  .score-tile.leader{
+    background:rgba(255,212,59,0.12);border-color:rgba(255,212,59,0.35);
+  }
+  .score-tile-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  .score-tile-dot{width:14px;height:14px;border-radius:50%}
+  .score-tile-name{font-size:13px;font-weight:700;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .score-tile-pts{font-family:'Bricolage Grotesque';font-weight:800;font-size:28px}
+  .leader .score-tile-pts{color:var(--gold)}
+
+  /* ───── REVEAL PANEL ───── */
+  .reveal-panel{
+    padding:20px 24px;border-radius:16px;
+    background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3);
+  }
+  .reveal-title{font-weight:700;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:var(--mint);margin-bottom:8px}
+  .reveal-text{font-size:14px;line-height:1.5;color:var(--cream)}
+
+  /* ───── NAV BAR ───── */
+  .navbar{
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    padding:16px 24px;border-top:1px solid rgba(255,255,255,0.08);
+    background:rgba(11,11,35,0.7);backdrop-filter:blur(10px);
+    position:sticky;bottom:0;z-index:40;
+  }
+  .nav-btn{
+    padding:12px 24px;border-radius:999px;
+    border:1px solid rgba(255,255,255,0.15);background:transparent;
+    color:var(--cream);font-family:inherit;font-weight:700;font-size:13px;
+    cursor:pointer;letter-spacing:0.05em;text-transform:uppercase;
+    transition:all 0.2s;
+  }
+  .nav-btn:hover{background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.3)}
+  .nav-btn.primary{
+    background:linear-gradient(135deg,var(--pink) 0%,var(--pink-dark) 100%);
+    border-color:transparent;
+    box-shadow:0 8px 24px -6px rgba(254,60,114,0.5);
+  }
+  .nav-btn:disabled{opacity:0.4;cursor:not-allowed}
+  .nav-progress{font-size:12px;color:var(--gray);font-weight:600}
+
+  /* ────────────────────────────── */
+  /* ═══ PLAYER (MOBILE) VIEW ═══ */
+  /* ────────────────────────────── */
+
+  .player-shell{
+    min-height:100vh;display:flex;flex-direction:column;
+    padding:0;background:var(--navy);
+  }
+
+  .player-topbar{
+    display:flex;align-items:center;gap:10px;
+    padding:14px 18px;
+    border-bottom:1px solid rgba(255,255,255,0.08);
+    background:rgba(255,255,255,0.03);
+  }
+  .player-color-dot{width:24px;height:24px;border-radius:50%;flex-shrink:0}
+  .player-name-display{font-weight:700;font-size:15px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .player-score-display{
+    font-family:'Bricolage Grotesque';font-weight:800;font-size:22px;color:var(--gold);
+  }
+
+  .player-content{flex:1;display:flex;flex-direction:column;padding:18px}
+
+  /* JOIN screen */
+  .join-screen{display:flex;flex-direction:column;justify-content:center;flex:1;max-width:380px;margin:0 auto;width:100%;padding:24px 12px}
+  .join-title{font-family:'Bricolage Grotesque';font-weight:800;font-size:34px;margin-bottom:8px;text-align:center}
+  .join-sub{color:var(--gray);font-size:13px;text-align:center;margin-bottom:28px}
+  .field-label{font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:var(--gray);font-weight:700;margin-bottom:6px}
+  .field-input{
+    width:100%;padding:14px 16px;border-radius:12px;
+    background:rgba(255,255,255,0.05);border:1.5px solid rgba(255,255,255,0.12);
+    color:var(--cream);font-family:inherit;font-size:16px;
+    margin-bottom:18px;
+  }
+  .field-input:focus{outline:none;border-color:var(--pink);background:rgba(255,255,255,0.08)}
+
+  .color-picker{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:24px}
+  .color-swatch{
+    aspect-ratio:1;border-radius:14px;cursor:pointer;
+    border:3px solid transparent;transition:all 0.2s;
+    position:relative;
+  }
+  .color-swatch.selected{border-color:white;transform:scale(0.95)}
+  .color-swatch.selected::after{
+    content:'✓';position:absolute;inset:0;
+    display:flex;align-items:center;justify-content:center;
+    color:white;font-size:22px;font-weight:800;
+    text-shadow:0 2px 4px rgba(0,0,0,0.4);
+  }
+
+  /* WAITING screen */
+  .waiting-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;text-align:center;padding:40px 20px}
+  .waiting-emoji{font-size:60px;margin-bottom:20px;animation:bob 2s ease infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  .waiting-title{font-family:'Bricolage Grotesque';font-weight:800;font-size:28px;margin-bottom:10px}
+  .waiting-msg{color:var(--gray);font-size:14px;max-width:280px;line-height:1.5}
+
+  /* ANSWER buttons */
+  .answer-buttons{
+    display:grid;gap:14px;flex:1;
+    grid-template-columns:1fr 1fr;
+    min-height:340px;
+  }
+  .answer-buttons.three{grid-template-columns:1fr;grid-template-rows:repeat(3,1fr)}
+  .answer-buttons.six{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr)}
+  .answer-btn{
+    border:none;border-radius:18px;padding:24px 18px;
+    font-family:'Bricolage Grotesque';font-weight:800;color:white;
+    font-size:clamp(18px,5vw,26px);
+    cursor:pointer;
+    box-shadow:0 8px 22px -6px rgba(0,0,0,0.6);
+    transition:transform 0.15s,opacity 0.3s;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+    text-align:center;line-height:1.1;
+    position:relative;overflow:hidden;
+  }
+  .answer-btn:active:not(:disabled){transform:scale(0.95)}
+  .answer-btn:disabled{opacity:0.35;cursor:not-allowed}
+  .answer-btn .ab-icon{font-size:36px;margin-bottom:4px}
+  .answer-btn .ab-hint{font-size:11px;font-weight:600;opacity:0.9;letter-spacing:0.03em;font-family:'DM Sans';margin-top:4px}
+  .answer-btn.locked-self{
+    background:rgba(255,255,255,0.06) !important;color:var(--gray);
+    box-shadow:none;
+  }
+  .answer-btn.locked-self::after{
+    content:'YA RESPONDISTE';position:absolute;inset:0;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(0,0,0,0.5);font-size:14px;letter-spacing:0.1em;
+    font-family:'DM Sans';font-weight:700;
+  }
+
+  /* RESULT screen */
+  .result-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;text-align:center;padding:30px 20px}
+  .result-emoji{font-size:80px;margin-bottom:14px}
+  .result-title{font-family:'Bricolage Grotesque';font-weight:800;font-size:32px;margin-bottom:8px}
+  .result-correct{color:var(--green)}
+  .result-wrong{color:var(--red)}
+  .result-pts{
+    font-family:'Bricolage Grotesque';font-weight:800;font-size:48px;
+    color:var(--gold);margin:14px 0;
+  }
+  .result-sub{color:var(--gray);font-size:14px;line-height:1.5;max-width:300px}
+
+  /* FINAL podium */
+  .podium-host{display:flex;align-items:flex-end;gap:18px;justify-content:center;margin:30px 0;flex-wrap:wrap}
+  .podium-item{
+    display:flex;flex-direction:column;align-items:center;
+    padding:18px 20px;border-radius:18px;min-width:130px;
+    background:linear-gradient(180deg,rgba(255,255,255,0.05) 0%,rgba(255,255,255,0.02) 100%);
+    border:1px solid rgba(255,255,255,0.08);
+  }
+  .podium-item.first{
+    border-color:rgba(255,212,59,0.5);
+    background:linear-gradient(180deg,rgba(255,212,59,0.15) 0%,rgba(255,212,59,0.04) 100%);
+  }
+  .podium-medal{font-size:38px;margin-bottom:6px}
+  .podium-name{font-weight:700;font-size:14px}
+  .podium-score{font-family:'Bricolage Grotesque';font-weight:800;font-size:36px;margin-top:6px}
+  .first .podium-score{color:var(--gold)}
+
+  /* ───── TOAST ───── */
+  .toast-stack{position:fixed;top:74px;left:50%;transform:translateX(-50%);z-index:80;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+  .toast{
+    padding:10px 18px;border-radius:999px;
+    background:rgba(11,11,35,0.95);
+    border:1px solid rgba(255,255,255,0.12);
+    font-size:13px;font-weight:600;color:var(--cream);
+    box-shadow:0 10px 30px -8px rgba(0,0,0,0.6);
+    animation:toastIn 0.3s ease,toastOut 0.3s ease 3s forwards;
+    backdrop-filter:blur(10px);
+  }
+  @keyframes toastIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes toastOut{to{opacity:0;transform:translateY(-12px)}}
+
+  /* manual timer — pregunta antes del countdown */
+  .question-preview-full{
+    font-size:14px;text-align:left;color:var(--cream);margin-bottom:14px;line-height:1.5;
+    max-height:220px;overflow-y:auto;padding:12px 14px;border-radius:12px;
+    background:rgba(0,0,0,0.25);border-left:3px solid var(--gold);
+    white-space:pre-wrap;
+  }
+  .question-preview-full.prompt-style{
+    font-style:italic;font-size:13px;line-height:1.6;
+  }
+  .timer-waiting{color:var(--gold);font-weight:700;text-align:center}
+  .host-timer-banner{
+    text-align:center;padding:12px 18px;border-radius:12px;margin-top:4px;
+    background:rgba(255,212,59,0.1);border:1px solid rgba(255,212,59,0.25);
+    font-size:13px;color:var(--gold);font-weight:700;
+  }
+  .host-timer-banner.running{color:var(--mint);border-color:rgba(78,205,196,0.35);background:rgba(78,205,196,0.08)}
+
+  /* utilities */
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<!-- ═══ DEBUG PANEL (visible diagnostics) ═══ -->
+<div id="debugPanel" style="position:fixed;bottom:10px;right:10px;z-index:9999;background:rgba(0,0,0,0.92);color:#0f0;padding:12px 14px;border-radius:8px;font-family:'Consolas','Monaco',monospace;font-size:11px;max-width:340px;max-height:60vh;overflow-y:auto;border:1px solid #0f0;line-height:1.5">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+    <strong style="color:#0f0">🔍 DEBUG</strong>
+    <button onclick="document.getElementById('debugPanel').style.display='none'" style="background:transparent;border:1px solid #0f0;color:#0f0;padding:2px 8px;border-radius:4px;font-family:inherit;font-size:10px;cursor:pointer">cerrar</button>
+  </div>
+  <div id="debugLog"></div>
+</div>
+
+<script>
+// ─── DEBUG HELPERS (load first) ───────────────
+function dbg(msg, color) {
+  const log = document.getElementById('debugLog');
+  if (!log) return;
+  const line = document.createElement('div');
+  line.style.color = color || '#0f0';
+  const time = new Date().toLocaleTimeString();
+  line.textContent = `[${time}] ${msg}`;
+  log.appendChild(line);
+  log.parentElement.scrollTop = log.parentElement.scrollHeight;
+  console.log('[MATCH IA]', msg);
+}
+
+window.addEventListener('error', (e) => {
+  dbg('❌ ERROR: ' + e.message + ' (' + (e.filename || 'inline').split('/').pop() + ':' + e.lineno + ')', '#f44');
+});
+window.addEventListener('unhandledrejection', (e) => {
+  dbg('❌ PROMISE: ' + (e.reason?.message || e.reason), '#f44');
+});
+
+dbg('Pagina cargada · ' + window.location.href.slice(0, 60) + '...');
+dbg('Protocolo: ' + window.location.protocol + ' (debe ser https para WebRTC)');
+
+// Check libraries after a moment
+setTimeout(() => {
+  dbg('PeerJS: ' + (typeof Peer !== 'undefined' ? '✓ cargado' : '✗ NO cargado'), typeof Peer !== 'undefined' ? '#0f0' : '#f44');
+  dbg('qrcode: ' + (typeof qrcode !== 'undefined' ? '✓ cargado' : '✗ NO cargado'), typeof qrcode !== 'undefined' ? '#0f0' : '#f44');
+}, 1500);
+</script>
+
+<div class="app" id="appHost">
+  <!-- ═══ HOST TOPBAR ═══ -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-mark">♥</div>
+      <span>MATCH IA <span style="color:var(--gold);font-weight:600;font-size:12px;letter-spacing:0.1em">ONLINE</span></span>
+    </div>
+    <div class="top-status" id="hostStatus">Conectando broker...</div>
+  </div>
+
+  <!-- WELCOME -->
+  <div class="screen active" id="screenWelcome">
+    <div class="welcome">
+      <div class="welcome-eyebrow">Quiz Battle Multijugador · Módulo 1</div>
+      <h1 class="welcome-title display">MATCH IA</h1>
+      <p class="welcome-sub">Los docentes se conectan desde sus celulares o laptops. Responden las preguntas del Módulo 1 en tiempo real. El primero en acertar gana más puntos. Ideal para 4-20 grupos en el aula.</p>
+      <button class="start-btn" id="btnHost" onclick="createRoom()">🚀 Crear sala de juego</button>
+      <p style="margin-top:18px;font-size:12px;color:var(--gray);max-width:480px;line-height:1.4">
+        Comparte el código de sala y el QR con los participantes. Ellos abren el enlace, escogen color y nombre de grupo, y entran al lobby.
+      </p>
+    </div>
+  </div>
+
+  <!-- LOBBY -->
+  <div class="screen" id="screenLobby">
+    <div class="lobby">
+      <div class="lobby-left">
+        <div class="lobby-eyebrow">Código de sala</div>
+        <div class="lobby-code" id="roomCodeBig">-----</div>
+        <div class="qr-box" id="qrBox"></div>
+        <div class="lobby-url" id="lobbyUrl"></div>
+      </div>
+      <div class="lobby-right">
+        <h2 class="lobby-title">Sala abierta · esperando jugadores</h2>
+        <p class="lobby-help">Los docentes escanean el QR o entran a la URL en sus celulares. Cada grupo escoge un nombre y un color. Cuando todos estén conectados, presiona <strong style="color:var(--cream)">"Iniciar Quiz"</strong>.</p>
+        <div class="lobby-players-count" id="playersCountLabel">0 grupos conectados</div>
+        <div class="lobby-players" id="playersList">
+          <div class="empty-lobby">Aún nadie se ha conectado. El primero que entre aparecerá aquí.</div>
+        </div>
+        <div class="lobby-actions">
+          <button class="nav-btn primary" id="btnStartQuiz" onclick="startQuiz()" disabled>Iniciar Quiz →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUIZ (HOST view) -->
+  <div class="screen" id="screenQuiz">
+    <div class="host-game">
+      <div class="question-header">
+        <div>
+          <div class="question-meta" id="qhMeta">Ronda — Pregunta</div>
+          <div class="question-counter" id="qhCounter">1 / 6</div>
+        </div>
+        <div class="room-mini" id="qhRoom">SALA: M7K9P</div>
+      </div>
+
+      <div class="question-card">
+        <div class="question-text" id="qhText"></div>
+        <div class="question-context" id="qhContext"></div>
+      </div>
+
+      <div class="options-grid" id="qhOptions"></div>
+
+      <div class="live-status">
+        <div class="live-status-title">Estado en vivo</div>
+        <div id="qhLive"></div>
+      </div>
+
+      <div class="scoreboard" id="qhScoreboard"></div>
+
+      <div class="host-timer-banner" id="qhTimerBanner">Lee la pregunta con el grupo. Cuando estén listos, pulsa <strong>Iniciar tiempo</strong>.</div>
+
+      <div class="reveal-panel hidden" id="qhReveal">
+        <div class="reveal-title" id="qhRevealTitle">Veredicto</div>
+        <div class="reveal-text" id="qhRevealText"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FINAL -->
+  <div class="screen" id="screenFinal">
+    <div class="welcome" style="max-width:980px">
+      <div class="welcome-eyebrow">Fin del Quiz · Cierre</div>
+      <h1 class="welcome-title display">¡Felicitaciones!</h1>
+      <p class="welcome-sub">Los grupos recorrieron las 2 rondas del Módulo 1 (12 preguntas en total).</p>
+      <div class="podium-host" id="finalPodium"></div>
+      <div style="display:flex;gap:12px;margin-top:24px">
+        <button class="nav-btn" onclick="resetGame()">Reiniciar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAV BAR -->
+  <div class="navbar" id="hostNav" style="display:none">
+    <button class="nav-btn" id="hostPrev" onclick="hostPrev()" disabled>← Atrás</button>
+    <div class="nav-progress" id="hostProgress">—</div>
+    <button class="nav-btn primary" id="hostStartTimer" onclick="startQuestionTimer()">▶ Iniciar tiempo</button>
+    <button class="nav-btn primary hidden" id="hostNext" onclick="hostNext()">Siguiente →</button>
+  </div>
+</div>
+
+<!-- ═════════════════════════════════ -->
+<!-- ═══ PLAYER (MOBILE) APP ═══ -->
+<!-- ═════════════════════════════════ -->
+<div class="player-shell hidden" id="appPlayer">
+  <div class="player-topbar" id="playerTopbar" style="display:none">
+    <div class="player-color-dot" id="ptDot"></div>
+    <div class="player-name-display" id="ptName">—</div>
+    <div class="player-score-display" id="ptScore">0</div>
+  </div>
+
+  <div class="player-content">
+
+    <!-- JOIN -->
+    <div class="screen active" id="pScreenJoin">
+      <div class="join-screen">
+        <div class="welcome-eyebrow">Match IA · Quiz Battle</div>
+        <h1 class="join-title">Únete al juego</h1>
+        <p class="join-sub" id="pJoinSub">Sala: <strong id="pJoinCode">-----</strong></p>
+
+        <div class="field-label">Nombre del grupo</div>
+        <input type="text" class="field-input" id="pNameInput" placeholder="Ej: Los Prompters" maxlength="22">
+
+        <div class="field-label">Color del grupo</div>
+        <div class="color-picker" id="pColorPicker"></div>
+
+        <button class="start-btn" id="pJoinBtn" onclick="playerJoin()" style="width:100%">Entrar al lobby →</button>
+        <div id="pJoinStatus" style="margin-top:18px;font-size:13px;color:var(--gray);text-align:center;min-height:20px"></div>
+      </div>
+    </div>
+
+    <!-- WAITING -->
+    <div class="screen" id="pScreenWaiting">
+      <div class="waiting-screen">
+        <div class="waiting-emoji" id="pWaitEmoji">⏳</div>
+        <div class="waiting-title" id="pWaitTitle">¡Estás dentro!</div>
+        <div class="waiting-msg" id="pWaitMsg">Espera a que el facilitador inicie el quiz. Mantén el celular cerca y desbloqueado.</div>
+      </div>
+    </div>
+
+    <!-- ANSWER -->
+    <div class="screen" id="pScreenAnswer">
+      <div style="font-size:11px;letter-spacing:0.15em;color:var(--gold);font-weight:700;text-transform:uppercase;text-align:center;margin-bottom:6px" id="pQuestionMeta">Ronda 1 · Pregunta 1</div>
+      <div class="question-preview-full" id="pQuestionPreview">—</div>
+      <div class="answer-buttons" id="pAnswerButtons"></div>
+      <div style="text-align:center;margin-top:14px;font-size:12px;color:var(--gray)" id="pTimer">15s para responder</div>
+    </div>
+
+    <!-- RESULT -->
+    <div class="screen" id="pScreenResult">
+      <div class="result-screen">
+        <div class="result-emoji" id="pResultEmoji">🎉</div>
+        <div class="result-title" id="pResultTitle">¡Correcto!</div>
+        <div class="result-pts" id="pResultPts">+10</div>
+        <div class="result-sub" id="pResultSub">Esperando siguiente pregunta...</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast notifications -->
+<div class="toast-stack" id="toastStack"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   MATCH IA ONLINE — Quiz Battle Multijugador
+   PeerJS-based real-time game. Single HTML file works as host OR
+   player based on URL: ?join=CODE switches to player mode.
+═══════════════════════════════════════════════════════════════ */
+
+// ─── QUIZ DATA (R2/R3 from MATCH IA) ─────────────────────────────
+const ROUND_2 = {
+  name: "¿Pro-IA, Zona Gris o Anti-IA?",
+  options: [
+    { letter:"A", label:"PRO-IA", color:"#22C55E", hint:"Amplifica si se revisa críticamente" },
+    { letter:"B", label:"ZONA GRIS", color:"#FFD43B", hint:"Depende del contexto" },
+    { letter:"C", label:"ANTI-IA", color:"#EF4444", hint:"Proceso no delegable" },
+  ],
+  questions: [
+    { text:'"Generen con IA un argumento sobre la deforestación del Amazonas. Identifiquen 3 debilidades y reescríbanlo justificando los cambios."', meta:'Sociales · 9°', correct:0, explain:'PRO-IA. La IA es punto de partida, no de llegada. El estudiante revisa críticamente, identifica fallos y reescribe — desarrolla pensamiento crítico.' },
+    { text:'"Salgan al patio del colegio, observen el ecosistema durante 30 minutos y documenten qué seres vivos perciben. Prohibido el uso de dispositivos."', meta:'Naturales · 5°', correct:2, explain:'ANTI-IA. Observación directa, percepción sensorial y contacto con el entorno son procesos no delegables.' },
+    { text:'"Usen IA para investigar la Independencia de Colombia. Preparen una exposición oral de 5 minutos en grupos, sin leer notas. La rúbrica evalúa solo oralidad y apropiación del tema, no el informe escrito."', meta:'Sociales · 8°', correct:1, explain:'ZONA GRIS. La IA acelera la investigación, pero lo evaluado es la exposición oral en vivo. Depende de qué mide la rúbrica: aquí la IA no sustituye la competencia que se califica.' },
+    { text:'"Cada estudiante sustenta oralmente su proyecto. Responde en vivo preguntas del docente y compañeros durante 10 minutos."', meta:'Cualquier área · 11°', correct:2, explain:'ANTI-IA. Argumentación oral en vivo y defensa del propio pensamiento son el corazón de lo que se evalúa.' },
+    { text:'"Usen ChatGPT para resolver TODOS los ejercicios de la tarea de ecuaciones y entreguen las respuestas escritas a mano."', meta:'Matemáticas · 7°', correct:2, explain:'ANTI-IA. Se delega el razonamiento matemático que construye la habilidad. Reescribir a mano no construye aprendizaje.' },
+    { text:'"Entrevista a un adulto mayor del barrio sobre la historia local. Transcribe el audio con IA, pero la selección de citas y análisis lo escribes tú."', meta:'Sociales · 9°', correct:0, explain:'PRO-IA. Entrevista (cognitiva-social) y análisis (humano) no delegables. Transcripción (mecánica) sí lo es. Delegar lo automático, conservar lo cognitivo.' },
+  ],
+};
+
+const ROUND_3 = {
+  name: "¿Qué técnica de prompting usa?",
+  options: [
+    { letter:"A", label:"FEW-SHOT", color:"#FE3C72", hint:"Da ejemplos del formato" },
+    { letter:"B", label:"CHAIN OF THOUGHT", color:"#4ECDC4", hint:'"Piensa paso a paso"' },
+    { letter:"C", label:"ITERACIÓN", color:"#A78BFA", hint:"Mejora una sola cosa por turno" },
+    { letter:"D", label:"PLANTILLA", color:"#FFD43B", hint:"ROL · CONTEXTO · TAREA" },
+  ],
+  questions: [
+    { text:'"Necesito 3 preguntas de comprensión lectora con este formato EXACTO:\n\nEjemplo 1: ¿Cuál es la idea principal? (Nivel literal · 1 pt)\nEjemplo 2: ¿Por qué eligió el personaje? (Inferencial · 2 pts)\n\nGenera 3 preguntas para \'La luz es como el agua\' de García Márquez."', correct:0, explain:'FEW-SHOT. Incluyes 2 ejemplos explícitos del formato deseado. La IA imita la estructura (pregunta + nivel + puntaje), no el razonamiento paso a paso.' },
+    { text:'"Quiero evaluar un ensayo de 9°. Piensa paso a paso:\n1. Identifica componentes según MEN.\n2. Define 4 niveles de desempeño con notas.\n3. Asigna peso porcentual a cada criterio.\n4. Redacta descriptores observables.\nMuestra cada paso antes del resultado."', correct:1, explain:'CHAIN OF THOUGHT. Le pides que muestre el razonamiento paso a paso antes del resultado. Mejora calidad en tareas complejas.' },
+    { text:'(Turno 1) "Genera 5 preguntas sobre el ciclo del agua para 4°."\n(Turno 2) "Bien. Ahora reescríbelas con verbos de acción (aplicar, comparar, clasificar)."\n(Turno 3) "Perfecto. Añade contexto colombiano usando ríos del país."', correct:2, explain:'ITERACIÓN. Cada turno mejora UNA cosa sobre la versión anterior: contenido → tipo de verbo → contexto local. Es refinamiento secuencial en varios mensajes.' },
+    { text:'"ROL: Eres docente colombiano de Matemáticas, 10 años en bachillerato.\nCONTEXTO: 35 estudiantes de 9° en colegio público de Bogotá. Tema: ecuaciones lineales.\nTAREA: Diseña un plan de 45 min con tiempos por fase: Activación (5), Modelado (15), Práctica (15), Cierre (10). Usa contextos colombianos."', correct:3, explain:'PLANTILLA. Las etiquetas ROL · CONTEXTO · TAREA delimitan un prompt reutilizable. No hay ejemplos de formato ni varios turnos de ajuste.' },
+    { text:'"Resuelve este problema para explicarlo a 7°:\n\nUn campesino siembra 240 plantas de café en filas de 12. Cada planta produce 3 kg y vende a $8.500/kg. ¿Cuánto gana?\n\nMuestra cada operación, qué unidad usas y por qué cada paso lleva al siguiente."', correct:1, explain:'CHAIN OF THOUGHT. Le pides que muestre cada paso con justificación. Esencial para problemas que requieren el "por qué".' },
+    { text:'"Necesito preguntas tipo Saber 11 sobre lectura crítica. Aquí dos del cuadernillo oficial:\n\n(Pregunta 1) Del enunciado se infiere que el autor considera... A/B/C/D · Clave: B · Justificación: ...\n(Pregunta 2) El propósito principal del texto es... A/B/C/D · Clave: C · Justificación: ...\n\nGenera 5 preguntas más con esta misma estructura sobre \'tipos de argumentación\'."', correct:0, explain:'FEW-SHOT. Los ejemplos definen formato, opciones y justificación. La IA replica la estructura; no pide razonamiento paso a paso ni plantilla ROL · CONTEXTO · TAREA.' },
+  ],
+};
+
+const ROUNDS = [ROUND_2, ROUND_3];
+
+// Question pre-render style (the prompt-heavy round needs different formatting)
+const ROUND_STYLES = [
+  { promptStyle: false, name:'R1 · Pro-IA o Anti-IA' },
+  { promptStyle: true,  name:'R2 · Técnica de Prompting' },
+];
+
+// Available colors for players
+const PLAYER_COLORS = ['#FE3C72','#FFD43B','#4ECDC4','#FB923C','#A78BFA','#22C55E','#EC4899','#06B6D4','#F472B6','#84CC16','#F97316','#8B5CF6'];
+
+// ─── HELPERS ────────────────────────────────
+function shuffle(arr) { for (let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+function makeCode() {
+  const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i=0;i<5;i++) s += chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+function toast(text) {
+  const stack = document.getElementById('toastStack');
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = text;
+  stack.appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+// ─── ROUTING vars (execution moved to end of script) ────
+const urlParams = new URLSearchParams(window.location.search);
+const joinCode = urlParams.get('join');
+const isPlayerMode = !!joinCode;
+
+// ═════════════════════════════════════════════════════
+// ═══ HOST CODE ═══
+// ═════════════════════════════════════════════════════
+
+const hostState = {
+  peer: null,
+  roomCode: null,
+  players: new Map(),  // id -> {id, conn, name, color, score, lastAnsweredRound, lastAnswerCorrect}
+  screen: 'welcome',   // welcome | lobby | quiz | final
+  currentRound: 0,
+  currentQuestion: 0,
+  questionStartTime: 0,
+  questionDuration: 20,
+  questionAnswers: new Map(),  // playerId -> {idx, time, correct}
+  questionLocked: false,       // someone got it right? OR all answered?
+  questionRevealed: false,
+  questionTimerStarted: false,
+  questionTimer: null,
+  questionTimeoutTimer: null,
+  questionTimerInterval: null,
+  scoreboard: [],              // computed each render
+  roundsData: null,            // shuffled per game
+};
+
+function initHost() {
+  hostState.peer = null;
+  // Verify libraries loaded
+  checkLibrariesLoaded();
+}
+
+function checkLibrariesLoaded() {
+  const status = document.getElementById('hostStatus');
+  const btnHost = document.getElementById('btnHost');
+
+  status.textContent = 'Cargando librerias...';
+  status.classList.add('warning');
+  btnHost.disabled = true;
+
+  // Wait for the async loader promise
+  window.__libsReady.then(({ peerOk, qrOk }) => {
+    if (peerOk) {
+      dbg('PeerJS: ✓ cargado via loader', '#0f0');
+    } else {
+      dbg('PeerJS: ✗ NO cargado', '#f44');
+    }
+    if (qrOk) {
+      dbg('qrcode: ✓ cargado via loader', '#0f0');
+    } else {
+      dbg('qrcode: ✗ NO cargado (no crítico, hay fallback)', '#fa0');
+    }
+
+    if (window.__libLoadStatus && window.__libLoadStatus.errors.length) {
+      window.__libLoadStatus.errors.forEach(e => dbg('  · ' + e, '#fa0'));
+    }
+
+    if (!peerOk) {
+      // Critical failure: PeerJS is mandatory
+      status.textContent = '⚠ PeerJS no se pudo cargar';
+      status.classList.remove('warning');
+      status.classList.add('warning');
+      showLoadError(['PeerJS']);
+    } else {
+      // PeerJS OK, qrcode may have failed but we have fallback
+      status.textContent = qrOk ? 'Listo · Crea la sala' : 'Listo (sin QR, código manual)';
+      status.classList.remove('warning');
+      btnHost.disabled = false;
+    }
+  });
+}
+
+function showLoadError(missing) {
+  const welcome = document.querySelector('#screenWelcome .welcome');
+  // Don't replace, append a warning card
+  let existingErr = document.getElementById('loadErrorBox');
+  if (existingErr) return;
+  const box = document.createElement('div');
+  box.id = 'loadErrorBox';
+  box.style.cssText = 'margin-top:24px;padding:18px 22px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.4);border-radius:14px;max-width:560px;text-align:left';
+  box.innerHTML = `
+    <div style="font-weight:700;color:#EF4444;margin-bottom:8px;font-size:14px">⚠ No se pudo cargar: ${missing.join(', ')}</div>
+    <div style="font-size:13px;color:var(--gray);line-height:1.5">
+      Esto suele pasar por: (a) no hay conexión a internet, (b) un firewall corporativo bloquea los CDN, o (c) el navegador es muy antiguo.<br><br>
+      <strong style="color:var(--cream)">Soluciones:</strong><br>
+      1. Verifica que tienes conexión a internet abriendo cualquier otra página.<br>
+      2. Recarga esta página (Ctrl+R o Cmd+R).<br>
+      3. Prueba con Chrome o Firefox actualizado.<br>
+      4. Si estás en una red corporativa, prueba con tus datos móviles.
+    </div>
+  `;
+  welcome.appendChild(box);
+}
+
+function createRoom() {
+  dbg('👉 Click en Crear Sala');
+  // Final safety check
+  if (typeof Peer === 'undefined') {
+    dbg('✗ Peer indefinido al crear sala', '#f44');
+    document.getElementById('hostStatus').textContent = '⚠ PeerJS aún cargando · espera 5 segundos';
+    document.getElementById('hostStatus').classList.add('warning');
+    toast('Las librerías aún no han cargado. Espera unos segundos y vuelve a intentar.');
+    // Try again automatically after wait
+    setTimeout(() => {
+      if (typeof Peer !== 'undefined') {
+        dbg('Reintentando crear sala con Peer ya cargado...');
+        document.getElementById('btnHost').disabled = false;
+        createRoom();
+      }
+    }, 5000);
+    return;
+  }
+  dbg('✓ Peer disponible, creando...');
+
+  document.getElementById('btnHost').disabled = true;
+  document.getElementById('hostStatus').textContent = 'Conectando al broker...';
+  document.getElementById('hostStatus').classList.remove('warning');
+
+  const code = makeCode();
+  hostState.roomCode = code;
+  const peerId = 'match-ia-' + code.toLowerCase();
+  dbg('Código generado: ' + code + ' (peerId: ' + peerId + ')');
+
+  try {
+    hostState.peer = new Peer(peerId, {
+      debug: 2,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' },
+        ]
+      }
+    });
+    dbg('✓ new Peer() ejecutado, esperando broker...');
+  } catch(e) {
+    dbg('✗ Error new Peer(): ' + e.message, '#f44');
+    console.error('Failed to create Peer:', e);
+    document.getElementById('hostStatus').textContent = '⚠ Error creando Peer';
+    document.getElementById('hostStatus').classList.add('warning');
+    document.getElementById('btnHost').disabled = false;
+    toast('Error: ' + e.message);
+    return;
+  }
+
+  // Connection timeout safety
+  const connectionTimeout = setTimeout(() => {
+    if (!hostState.peer || !hostState.peer.id) {
+      dbg('⏰ TIMEOUT: broker no respondió en 15s', '#f44');
+      document.getElementById('hostStatus').textContent = '⚠ Broker no responde · recarga';
+      document.getElementById('hostStatus').classList.add('warning');
+      document.getElementById('btnHost').disabled = false;
+      toast('El broker de PeerJS no responde. Recarga la página y vuelve a intentarlo.');
+    }
+  }, 15000);
+
+  hostState.peer.on('open', id => {
+    clearTimeout(connectionTimeout);
+    dbg('🎉 BROKER CONECTADO! ID: ' + id, '#0f0');
+    document.getElementById('hostStatus').textContent = 'Sala abierta · ' + code;
+    document.getElementById('hostStatus').classList.add('live');
+    document.getElementById('hostStatus').classList.remove('warning');
+    showLobby();
+  });
+
+  hostState.peer.on('connection', conn => {
+    dbg('👤 Nuevo jugador conectándose: ' + conn.peer);
+    handlePlayerConnection(conn);
+  });
+
+  hostState.peer.on('error', err => {
+    dbg('✗ PeerJS error: ' + err.type + ' - ' + (err.message || ''), '#f44');
+    console.error('Host peer error', err);
+    clearTimeout(connectionTimeout);
+    if (err.type === 'unavailable-id') {
+      // Code collision: try again
+      hostState.peer = null;
+      document.getElementById('btnHost').disabled = false;
+      toast('Código en uso, reintentando...');
+      setTimeout(createRoom, 300);
+    } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error') {
+      document.getElementById('hostStatus').textContent = '⚠ Sin conexión al broker';
+      document.getElementById('hostStatus').classList.remove('live');
+      document.getElementById('hostStatus').classList.add('warning');
+      document.getElementById('btnHost').disabled = false;
+      toast('Sin conexión al servidor PeerJS. Verifica internet y recarga.');
+    } else {
+      document.getElementById('hostStatus').textContent = '⚠ ' + err.type;
+      document.getElementById('hostStatus').classList.remove('live');
+      document.getElementById('hostStatus').classList.add('warning');
+      document.getElementById('btnHost').disabled = false;
+      toast('Error PeerJS: ' + err.type);
+    }
+  });
+
+  hostState.peer.on('disconnected', () => {
+    dbg('⚠ Broker desconectado, reconectando...', '#fa0');
+    document.getElementById('hostStatus').textContent = 'Reconectando...';
+    document.getElementById('hostStatus').classList.remove('live');
+    if (hostState.peer && !hostState.peer.destroyed) {
+      hostState.peer.reconnect();
+    }
+  });
+}
+
+function showLobby() {
+  hostState.screen = 'lobby';
+  switchHostScreen('screenLobby');
+  document.getElementById('roomCodeBig').textContent = hostState.roomCode;
+
+  // Build join URL: current URL with ?join=CODE
+  const base = window.location.href.split('?')[0].split('#')[0];
+  const joinUrl = base + '?join=' + hostState.roomCode;
+  document.getElementById('lobbyUrl').textContent = joinUrl;
+
+  // Generate QR (with error handling)
+  const qrBox = document.getElementById('qrBox');
+  try {
+    if (typeof qrcode === 'undefined') throw new Error('qrcode-generator no cargó');
+    const qr = qrcode(0, 'M');
+    qr.addData(joinUrl);
+    qr.make();
+    qrBox.innerHTML = qr.createImgTag(6, 0);
+  } catch(e) {
+    console.error('QR generation failed:', e);
+    qrBox.style.background = 'rgba(239,68,68,0.1)';
+    qrBox.style.padding = '24px';
+    qrBox.innerHTML = `<div style="text-align:center;color:#666;max-width:240px"><div style="font-size:14px;font-weight:700;color:#EF4444;margin-bottom:8px">⚠ QR no disponible</div><div style="font-size:12px;line-height:1.4">Comparte el código <strong style="color:#0B0B23">${hostState.roomCode}</strong> manualmente. Los participantes lo escriben al entrar a la URL.</div></div>`;
+  }
+
+  renderPlayersLobby();
+}
+
+function switchHostScreen(id) {
+  document.querySelectorAll('#appHost > .screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.getElementById('hostNav').style.display = (id === 'screenQuiz') ? 'flex' : 'none';
+}
+
+function handlePlayerConnection(conn) {
+  conn.on('open', () => {
+    // Wait for join message
+  });
+  conn.on('data', data => {
+    handlePlayerMessage(conn, data);
+  });
+  conn.on('close', () => {
+    const player = [...hostState.players.values()].find(p => p.conn === conn);
+    if (player) {
+      hostState.players.delete(player.id);
+      toast(`${player.name} se desconectó`);
+      renderPlayersLobby();
+      if (hostState.screen === 'quiz') renderHostScoreboard();
+    }
+  });
+  conn.on('error', err => console.error('Player conn error', err));
+}
+
+function handlePlayerMessage(conn, msg) {
+  if (msg.type === 'join') {
+    // Validate
+    const name = (msg.name || '').slice(0, 22).trim() || 'Grupo';
+    const color = PLAYER_COLORS.includes(msg.color) ? msg.color : PLAYER_COLORS[0];
+
+    // Check if name already taken (use peer id to dedupe reconnects)
+    const id = conn.peer;
+    const existing = hostState.players.get(id);
+    if (existing) {
+      existing.name = name;
+      existing.color = color;
+      existing.conn = conn;
+    } else {
+      hostState.players.set(id, {
+        id, conn, name, color, score: 0,
+        joinedAt: Date.now(),
+      });
+    }
+
+    // Send welcome back
+    conn.send({ type: 'joined', name, color, score: hostState.players.get(id).score });
+
+    // Tell player about current game state
+    if (hostState.screen === 'lobby') {
+      conn.send({ type: 'state', state: 'lobby' });
+    } else if (hostState.screen === 'quiz') {
+      sendCurrentQuestionTo(conn);
+    } else if (hostState.screen === 'final') {
+      conn.send({ type: 'final', podium: buildPodium() });
+    }
+
+    renderPlayersLobby();
+    toast(`${name} se unió`);
+
+    // Enable start button if at least 1 player
+    if (hostState.screen === 'lobby') {
+      document.getElementById('btnStartQuiz').disabled = hostState.players.size < 1;
+    }
+  }
+
+  if (msg.type === 'answer' && hostState.screen === 'quiz') {
+    if (!hostState.questionTimerStarted) return;
+    const playerId = conn.peer;
+    const player = hostState.players.get(playerId);
+    if (!player) return;
+    if (hostState.questionAnswers.has(playerId)) return; // already answered
+
+    const optionIdx = msg.optionIdx;
+    const round = hostState.roundsData[hostState.currentRound];
+    const q = round.questions[hostState.currentQuestion];
+    const correct = optionIdx === q.correct;
+    const elapsed = (Date.now() - hostState.questionStartTime) / 1000;
+
+    let points = 0;
+    if (correct) {
+      // Speed bonus: 10 pts if first 5s, scaling down to 5 pts at 20s
+      const orderBonus = countCorrectAnswered() === 0 ? 5 : 0; // +5 for being first
+      const speedBonus = Math.max(0, 5 - Math.floor(elapsed / 4));
+      points = 5 + orderBonus + speedBonus;
+    }
+
+    hostState.questionAnswers.set(playerId, { idx: optionIdx, time: elapsed, correct, points });
+    player.score += points;
+
+    // Notify the player privately
+    conn.send({ type: 'answer-result', correct, points, optionIdx, locked: true });
+
+    // Broadcast progress (without revealing answers to others)
+    broadcastAll({ type: 'progress', answered: hostState.questionAnswers.size, total: hostState.players.size });
+
+    // If all players have answered, reveal
+    if (hostState.questionAnswers.size >= hostState.players.size) {
+      revealCurrentQuestion();
+    }
+
+    renderHostLiveStatus();
+    renderHostScoreboard();
+    renderHostOptionCounts();
+    if (hostState.questionTimerStarted && !hostState.questionRevealed) updateHostNavButtons();
+  }
+}
+
+function countCorrectAnswered() {
+  let n = 0;
+  hostState.questionAnswers.forEach(a => { if (a.correct) n++; });
+  return n;
+}
+
+function renderPlayersLobby() {
+  const list = document.getElementById('playersList');
+  const count = hostState.players.size;
+  document.getElementById('playersCountLabel').textContent = count === 0
+    ? '0 grupos conectados'
+    : (count === 1 ? '1 grupo conectado' : `${count} grupos conectados`);
+
+  if (count === 0) {
+    list.innerHTML = '<div class="empty-lobby">Aún nadie se ha conectado. El primero que entre aparecerá aquí.</div>';
+    return;
+  }
+  list.innerHTML = '';
+  [...hostState.players.values()].forEach(p => {
+    const chip = document.createElement('div');
+    chip.className = 'player-chip';
+    chip.innerHTML = `
+      <div class="player-chip-dot" style="background:${p.color}">${p.name[0].toUpperCase()}</div>
+      <div class="player-chip-name">${escapeHtml(p.name)}</div>
+      <div class="player-chip-status">✓ Listo</div>
+    `;
+    list.appendChild(chip);
+  });
+}
+
+function escapeHtml(s) { return String(s).replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c])); }
+
+function startQuiz() {
+  if (hostState.players.size < 1) { toast('Necesitas al menos 1 grupo'); return; }
+  // Shuffle questions in each round for replayability
+  hostState.roundsData = ROUNDS.map(r => ({ ...r, questions: shuffle([...r.questions]) }));
+  hostState.currentRound = 0;
+  hostState.currentQuestion = 0;
+  hostState.screen = 'quiz';
+  switchHostScreen('screenQuiz');
+  document.getElementById('qhRoom').textContent = 'SALA: ' + hostState.roomCode;
+  loadQuestion();
+}
+
+function updateHostNavButtons() {
+  const round = hostState.roundsData[hostState.currentRound];
+  const startBtn = document.getElementById('hostStartTimer');
+  const nextBtn = document.getElementById('hostNext');
+  const prevBtn = document.getElementById('hostPrev');
+  const banner = document.getElementById('qhTimerBanner');
+
+  document.getElementById('hostProgress').textContent =
+    `R${hostState.currentRound + 1} · ${hostState.currentQuestion + 1}/${round.questions.length}`;
+
+  if (!hostState.questionTimerStarted && !hostState.questionRevealed) {
+    startBtn.classList.remove('hidden');
+    nextBtn.classList.add('hidden');
+    prevBtn.disabled = hostState.currentRound === 0 && hostState.currentQuestion === 0;
+    banner.classList.remove('running', 'hidden');
+    banner.innerHTML = 'Lee la pregunta con el grupo. Cuando estén listos, pulsa <strong>Iniciar tiempo</strong>.';
+  } else if (hostState.questionTimerStarted && !hostState.questionRevealed) {
+    startBtn.classList.add('hidden');
+    nextBtn.classList.remove('hidden');
+    prevBtn.disabled = true;
+    const elapsed = (Date.now() - hostState.questionStartTime) / 1000;
+    const left = Math.max(0, Math.ceil(hostState.questionDuration - elapsed));
+    banner.classList.add('running');
+    banner.classList.remove('hidden');
+    banner.textContent = `⏱ ${left}s restantes · ${hostState.questionAnswers.size}/${hostState.players.size} respondieron`;
+  } else {
+    startBtn.classList.add('hidden');
+    nextBtn.classList.remove('hidden');
+    prevBtn.disabled = true;
+    banner.classList.add('hidden');
+  }
+
+  const isLast = hostState.currentRound === hostState.roundsData.length - 1 &&
+                 hostState.currentQuestion === round.questions.length - 1;
+  nextBtn.textContent = hostState.questionRevealed
+    ? (isLast ? 'Ver ganadores →' : 'Siguiente →')
+    : 'Mostrar respuesta →';
+}
+
+function startQuestionTimer() {
+  if (hostState.screen !== 'quiz' || hostState.questionTimerStarted || hostState.questionRevealed) return;
+
+  hostState.questionTimerStarted = true;
+  hostState.questionStartTime = Date.now();
+
+  hostState.questionTimeoutTimer = setTimeout(() => {
+    if (!hostState.questionRevealed) revealCurrentQuestion();
+  }, hostState.questionDuration * 1000);
+
+  if (hostState.questionTimerInterval) clearInterval(hostState.questionTimerInterval);
+  hostState.questionTimerInterval = setInterval(() => {
+    if (!hostState.questionTimerStarted || hostState.questionRevealed) return;
+    updateHostNavButtons();
+  }, 500);
+
+  broadcastAll({
+    type: 'question-start',
+    duration: hostState.questionDuration,
+    remaining: hostState.questionDuration,
+  });
+
+  updateHostNavButtons();
+  toast('⏱ Tiempo iniciado · ' + hostState.questionDuration + 's');
+}
+
+function loadQuestion() {
+  const round = hostState.roundsData[hostState.currentRound];
+  const q = round.questions[hostState.currentQuestion];
+  const style = ROUND_STYLES[hostState.currentRound];
+
+  hostState.questionAnswers = new Map();
+  hostState.questionLocked = false;
+  hostState.questionRevealed = false;
+  hostState.questionTimerStarted = false;
+  hostState.questionStartTime = 0;
+
+  if (hostState.questionTimer) clearInterval(hostState.questionTimer);
+  if (hostState.questionTimeoutTimer) clearTimeout(hostState.questionTimeoutTimer);
+  if (hostState.questionTimerInterval) clearInterval(hostState.questionTimerInterval);
+
+  // Render question
+  document.getElementById('qhMeta').textContent = style.name + ' · ' + round.name;
+  document.getElementById('qhCounter').textContent = `Pregunta ${hostState.currentQuestion + 1} / ${round.questions.length}`;
+  const qText = document.getElementById('qhText');
+  qText.textContent = q.text;
+  qText.classList.toggle('prompt-style', style.promptStyle);
+  document.getElementById('qhContext').textContent = q.meta || '';
+
+  // Render options (display-only, can't click on host)
+  const optsHtml = round.options.map((o, i) => `
+    <div class="option-display" data-idx="${i}">
+      <div class="option-letter" style="background:${o.color}">${o.letter}</div>
+      <div class="option-label">${o.label}</div>
+      <div class="option-count" data-count="${i}">0</div>
+    </div>
+  `).join('');
+  document.getElementById('qhOptions').innerHTML = optsHtml;
+
+  // Hide reveal panel
+  document.getElementById('qhReveal').classList.add('hidden');
+
+  updateHostNavButtons();
+
+  // Send to all players (sin iniciar el cronómetro aún)
+  broadcastAll({
+    type: 'question',
+    round: hostState.currentRound,
+    roundName: round.name,
+    qIdx: hostState.currentQuestion,
+    qTotal: round.questions.length,
+    text: q.text,
+    meta: q.meta || '',
+    promptStyle: style.promptStyle,
+    options: round.options,
+    duration: hostState.questionDuration,
+    timerStarted: false,
+  });
+
+  renderHostLiveStatus();
+  renderHostScoreboard();
+}
+
+function sendCurrentQuestionTo(conn) {
+  const round = hostState.roundsData[hostState.currentRound];
+  const q = round.questions[hostState.currentQuestion];
+  const style = ROUND_STYLES[hostState.currentRound];
+  conn.send({
+    type: 'question',
+    round: hostState.currentRound,
+    roundName: round.name,
+    qIdx: hostState.currentQuestion,
+    qTotal: round.questions.length,
+    text: q.text,
+    meta: q.meta || '',
+    promptStyle: style.promptStyle,
+    options: round.options,
+    duration: hostState.questionDuration,
+    timerStarted: hostState.questionTimerStarted,
+  });
+  if (hostState.questionTimerStarted) {
+    const elapsed = (Date.now() - hostState.questionStartTime) / 1000;
+    conn.send({
+      type: 'question-start',
+      duration: hostState.questionDuration,
+      remaining: Math.max(0, hostState.questionDuration - elapsed),
+    });
+  }
+}
+
+function revealCurrentQuestion() {
+  if (hostState.questionRevealed) return;
+  hostState.questionRevealed = true;
+  if (hostState.questionTimeoutTimer) clearTimeout(hostState.questionTimeoutTimer);
+  if (hostState.questionTimerInterval) clearInterval(hostState.questionTimerInterval);
+  updateHostNavButtons();
+
+  const round = hostState.roundsData[hostState.currentRound];
+  const q = round.questions[hostState.currentQuestion];
+
+  // Show reveal panel
+  const r = document.getElementById('qhReveal');
+  r.classList.remove('hidden');
+  document.getElementById('qhRevealTitle').textContent = '✓ ' + round.options[q.correct].label;
+  document.getElementById('qhRevealText').textContent = q.explain;
+
+  // Highlight options
+  document.querySelectorAll('#qhOptions .option-display').forEach((el, i) => {
+    if (i === q.correct) el.classList.add('correct');
+    else el.classList.add('revealed-wrong');
+  });
+
+  // Broadcast reveal
+  broadcastAll({
+    type: 'reveal',
+    correctIdx: q.correct,
+    correctLabel: round.options[q.correct].label,
+    explain: q.explain,
+    scores: getScoresArray(),
+  });
+}
+
+function broadcastAll(msg) {
+  hostState.players.forEach(p => {
+    try { p.conn.send(msg); } catch(e) { console.warn('send failed', e); }
+  });
+}
+
+function getScoresArray() {
+  return [...hostState.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, score: p.score }));
+}
+
+function renderHostLiveStatus() {
+  const c = document.getElementById('qhLive');
+  c.innerHTML = '';
+  [...hostState.players.values()].forEach(p => {
+    const ans = hostState.questionAnswers.get(p.id);
+    const row = document.createElement('div');
+    row.className = 'live-status-row ' + (ans ? 'answered' : 'waiting');
+    row.innerHTML = `
+      <div class="live-dot" style="${ans ? '' : ''}"></div>
+      <div class="live-name" style="color:${p.color}">${escapeHtml(p.name)}</div>
+      <div class="live-time">${ans ? '✓ ' + ans.time.toFixed(1) + 's' : 'esperando...'}</div>
+    `;
+    c.appendChild(row);
+  });
+  if (hostState.players.size === 0) {
+    c.innerHTML = '<div style="color:var(--gray);font-size:13px;font-style:italic;text-align:center;padding:14px">Sin jugadores conectados</div>';
+  }
+}
+
+function renderHostScoreboard() {
+  const c = document.getElementById('qhScoreboard');
+  c.innerHTML = '';
+  const sorted = [...hostState.players.values()].sort((a,b) => b.score - a.score);
+  const max = sorted[0]?.score || 0;
+  sorted.forEach(p => {
+    const isLeader = p.score === max && max > 0;
+    const tile = document.createElement('div');
+    tile.className = 'score-tile' + (isLeader ? ' leader' : '');
+    tile.innerHTML = `
+      <div class="score-tile-head">
+        <div class="score-tile-dot" style="background:${p.color}"></div>
+        <div class="score-tile-name">${escapeHtml(p.name)}</div>
+      </div>
+      <div class="score-tile-pts">${p.score}</div>
+    `;
+    c.appendChild(tile);
+  });
+}
+
+function renderHostOptionCounts() {
+  const counts = {};
+  hostState.questionAnswers.forEach(a => {
+    counts[a.idx] = (counts[a.idx] || 0) + 1;
+  });
+  document.querySelectorAll('#qhOptions [data-count]').forEach(el => {
+    const i = parseInt(el.getAttribute('data-count'));
+    el.textContent = counts[i] || 0;
+  });
+}
+
+function hostNext() {
+  if (hostState.screen === 'quiz' && !hostState.questionTimerStarted && !hostState.questionRevealed) {
+    toast('Pulsa "Iniciar tiempo" antes de continuar');
+    return;
+  }
+  // If question not yet revealed, reveal it first
+  if (hostState.screen === 'quiz' && !hostState.questionRevealed) {
+    revealCurrentQuestion();
+    return;
+  }
+
+  const round = hostState.roundsData[hostState.currentRound];
+  const isLastQuestion = hostState.currentQuestion === round.questions.length - 1;
+  const isLastRound = hostState.currentRound === hostState.roundsData.length - 1;
+
+  if (isLastQuestion && isLastRound) {
+    showFinal();
+    return;
+  }
+
+  if (isLastQuestion) {
+    hostState.currentRound++;
+    hostState.currentQuestion = 0;
+  } else {
+    hostState.currentQuestion++;
+  }
+  loadQuestion();
+}
+
+function hostPrev() {
+  if (hostState.currentQuestion === 0) {
+    if (hostState.currentRound === 0) return;
+    hostState.currentRound--;
+    hostState.currentQuestion = hostState.roundsData[hostState.currentRound].questions.length - 1;
+  } else {
+    hostState.currentQuestion--;
+  }
+  loadQuestion();
+}
+
+function showFinal() {
+  hostState.screen = 'final';
+  switchHostScreen('screenFinal');
+
+  const podium = buildPodium();
+  renderFinalPodium(podium);
+
+  broadcastAll({ type: 'final', podium });
+}
+
+function buildPodium() {
+  return [...hostState.players.values()]
+    .sort((a,b) => b.score - a.score)
+    .map(p => ({ name: p.name, color: p.color, score: p.score }));
+}
+
+function renderFinalPodium(podium) {
+  const c = document.getElementById('finalPodium');
+  c.innerHTML = '';
+  const medals = ['🥇','🥈','🥉'];
+  const heights = [200, 160, 130];
+  const order = [1, 0, 2];
+  order.forEach(rankIdx => {
+    if (rankIdx >= podium.length) return;
+    const p = podium[rankIdx];
+    const item = document.createElement('div');
+    item.className = 'podium-item' + (rankIdx === 0 ? ' first' : '');
+    item.style.minHeight = heights[rankIdx] + 'px';
+    item.innerHTML = `
+      <div class="podium-medal">${medals[rankIdx] || '🏅'}</div>
+      <div class="podium-name" style="color:${p.color}">${escapeHtml(p.name)}</div>
+      <div class="podium-score">${p.score}</div>
+      <div style="font-size:11px;color:var(--gray);margin-top:2px">puntos</div>
+    `;
+    c.appendChild(item);
+  });
+  if (podium.length > 3) {
+    const extra = document.createElement('div');
+    extra.style.cssText = 'display:flex;flex-direction:column;gap:6px;padding-left:14px;border-left:1px solid rgba(255,255,255,0.1);align-self:stretch;justify-content:flex-end;padding-bottom:14px';
+    podium.slice(3).forEach((p, i) => {
+      const row = document.createElement('div');
+      row.style.cssText = 'font-size:13px;color:var(--gray);display:flex;gap:10px;align-items:center';
+      row.innerHTML = `<span style="color:var(--cream);font-weight:600">${i+4}°</span> ${escapeHtml(p.name)} <span style="color:var(--gold);font-weight:700">${p.score}</span>`;
+      extra.appendChild(row);
+    });
+    c.appendChild(extra);
+  }
+}
+
+function resetGame() {
+  // Keep the peer/connections, reset scores and go back to lobby
+  hostState.players.forEach(p => { p.score = 0; });
+  hostState.currentRound = 0;
+  hostState.currentQuestion = 0;
+  hostState.questionAnswers = new Map();
+  showLobby();
+  broadcastAll({ type: 'state', state: 'lobby' });
+}
+
+// ═════════════════════════════════════════════════════
+// ═══ PLAYER CODE ═══
+// ═════════════════════════════════════════════════════
+
+const playerState = {
+  peer: null,
+  conn: null,
+  roomCode: null,
+  name: null,
+  color: null,
+  score: 0,
+  currentQ: null,        // {round, qIdx, qTotal, text, meta, promptStyle, options, duration}
+  answered: false,
+  timerStarted: false,
+  timerInterval: null,
+  timeLeft: 0,
+};
+
+function initPlayer(code) {
+  playerState.roomCode = code.toUpperCase();
+  document.getElementById('pJoinCode').textContent = playerState.roomCode;
+
+  // Build color picker
+  buildColorPicker();
+
+  // Auto-focus name input
+  setTimeout(() => document.getElementById('pNameInput').focus(), 300);
+
+  // Allow Enter to submit
+  document.getElementById('pNameInput').addEventListener('keypress', e => {
+    if (e.key === 'Enter') playerJoin();
+  });
+
+  // Disable join until libraries load
+  const btn = document.getElementById('pJoinBtn');
+  const status = document.getElementById('pJoinStatus');
+  btn.disabled = true;
+  status.textContent = '🔄 Cargando librerías...';
+  status.style.color = 'var(--gray)';
+
+  window.__libsReady.then(({ peerOk }) => {
+    if (peerOk) {
+      btn.disabled = false;
+      status.textContent = '';
+      dbg('✓ PeerJS cargado, listo para conectar');
+    } else {
+      status.textContent = '⚠ No se cargó PeerJS. Verifica internet y recarga (Ctrl+R / Cmd+R).';
+      status.style.color = 'var(--red)';
+      btn.disabled = true;
+      if (window.__libLoadStatus && window.__libLoadStatus.errors.length) {
+        window.__libLoadStatus.errors.forEach(e => dbg('  · ' + e, '#fa0'));
+      }
+    }
+  });
+}
+
+function buildColorPicker() {
+  const c = document.getElementById('pColorPicker');
+  c.innerHTML = '';
+  PLAYER_COLORS.forEach((color, i) => {
+    const sw = document.createElement('div');
+    sw.className = 'color-swatch' + (i === 0 ? ' selected' : '');
+    sw.style.background = color;
+    sw.setAttribute('data-color', color);
+    sw.onclick = () => {
+      document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+      sw.classList.add('selected');
+      playerState.color = color;
+    };
+    c.appendChild(sw);
+  });
+  playerState.color = PLAYER_COLORS[0];
+}
+
+function playerJoin() {
+  const name = document.getElementById('pNameInput').value.trim();
+  if (!name) {
+    document.getElementById('pJoinStatus').textContent = '⚠ Ingresa el nombre del grupo';
+    document.getElementById('pJoinStatus').style.color = 'var(--red)';
+    return;
+  }
+
+  if (typeof Peer === 'undefined') {
+    document.getElementById('pJoinStatus').textContent = '⚠ Librerías no han cargado todavía. Espera un momento o recarga.';
+    document.getElementById('pJoinStatus').style.color = 'var(--red)';
+    return;
+  }
+
+  playerState.name = name;
+
+  document.getElementById('pJoinBtn').disabled = true;
+  document.getElementById('pJoinStatus').textContent = '🔄 Conectando a la sala...';
+  document.getElementById('pJoinStatus').style.color = 'var(--gray)';
+
+  // Create our peer
+  dbg('Creando peer del jugador...');
+  playerState.peer = new Peer({
+    debug: 1,
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:global.stun.twilio.com:3478' },
+      ]
+    }
+  });
+
+  playerState.peer.on('open', myId => {
+    dbg('✓ Peer abierto, ID: ' + myId);
+    // Connect to host — IMPORTANT: lowercase to match host's normalized ID
+    const hostId = 'match-ia-' + playerState.roomCode.toLowerCase();
+    dbg('Conectando al host: ' + hostId);
+
+    let attemptNum = 0;
+    let connected = false;
+    let currentConn = null;
+    const maxAttempts = 3;
+    let masterTimeout;
+
+    function attemptConnect() {
+      attemptNum++;
+      if (attemptNum > maxAttempts) return;
+      dbg(`Intento ${attemptNum}/${maxAttempts} de conexión...`);
+
+      const conn = playerState.peer.connect(hostId, { reliable: true });
+      playerState.conn = conn;
+      currentConn = conn;
+
+      const attemptTimer = setTimeout(() => {
+        if (connected) return;
+        dbg(`Intento ${attemptNum} sin respuesta, reintentando...`, '#fa0');
+        try { conn.close(); } catch(e) {}
+        attemptConnect();
+      }, 6000);
+
+      conn.on('open', () => {
+        if (connected) return;
+        connected = true;
+        clearTimeout(attemptTimer);
+        clearTimeout(masterTimeout);
+        dbg('🎉 Conectado al host! Enviando join...', '#0f0');
+        conn.send({ type: 'join', name: playerState.name, color: playerState.color });
+      });
+
+      conn.on('data', data => {
+        dbg('📨 Mensaje del host: ' + data.type);
+        handleHostMessage(data);
+      });
+
+      conn.on('close', () => {
+        dbg('Conexión cerrada por el host', '#fa0');
+        if (connected) {
+          document.getElementById('pJoinStatus').textContent = '⚠ Conexión cerrada. Recarga la página.';
+          document.getElementById('pJoinStatus').style.color = 'var(--red)';
+        }
+      });
+
+      conn.on('error', err => {
+        dbg('✗ Conn error (intento ' + attemptNum + '): ' + (err.type || err.message), '#f44');
+        console.error('Player conn error', err);
+        if (!connected && attemptNum < maxAttempts) {
+          clearTimeout(attemptTimer);
+          attemptConnect();
+        } else if (!connected) {
+          document.getElementById('pJoinStatus').textContent = '⚠ No se logró conectar después de varios intentos. Verifica el código y que el facilitador tenga la sala abierta.';
+          document.getElementById('pJoinStatus').style.color = 'var(--red)';
+          document.getElementById('pJoinBtn').disabled = false;
+        }
+      });
+    }
+
+    // Master timeout: 20 seconds total
+    masterTimeout = setTimeout(() => {
+      if (!connected) {
+        dbg('⏰ Tiempo total agotado', '#f44');
+        document.getElementById('pJoinStatus').textContent = '⚠ No se pudo conectar después de 20s. Verifica el código y que la sala esté abierta.';
+        document.getElementById('pJoinStatus').style.color = 'var(--red)';
+        document.getElementById('pJoinBtn').disabled = false;
+        try { if (currentConn) currentConn.close(); } catch(e) {}
+      }
+    }, 20000);
+
+    attemptConnect();
+  });
+
+  playerState.peer.on('error', err => {
+    dbg('✗ Peer error: ' + (err.type || err.message), '#f44');
+    console.error('Player peer error', err);
+    if (err.type === 'peer-unavailable') {
+      document.getElementById('pJoinStatus').textContent = '⚠ La sala "' + playerState.roomCode + '" no existe o el facilitador la cerró. Verifica el código.';
+    } else if (err.type === 'network' || err.type === 'server-error' || err.type === 'socket-error') {
+      document.getElementById('pJoinStatus').textContent = '⚠ Sin conexión al servidor. Verifica internet.';
+    } else {
+      document.getElementById('pJoinStatus').textContent = '⚠ Error: ' + (err.type || err.message);
+    }
+    document.getElementById('pJoinStatus').style.color = 'var(--red)';
+    document.getElementById('pJoinBtn').disabled = false;
+  });
+}
+
+function handleHostMessage(msg) {
+  if (msg.type === 'joined') {
+    playerState.score = msg.score || 0;
+    showPlayerScreen('pScreenWaiting');
+    document.getElementById('playerTopbar').style.display = 'flex';
+    document.getElementById('ptName').textContent = playerState.name;
+    document.getElementById('ptDot').style.background = playerState.color;
+    document.getElementById('ptScore').textContent = playerState.score;
+  }
+
+  if (msg.type === 'state' && msg.state === 'lobby') {
+    showPlayerScreen('pScreenWaiting');
+    document.getElementById('pWaitEmoji').textContent = '⏳';
+    document.getElementById('pWaitTitle').textContent = '¡Estás dentro!';
+    document.getElementById('pWaitMsg').textContent = 'Espera a que el facilitador inicie el quiz. Mantén el celular cerca y desbloqueado.';
+  }
+
+  if (msg.type === 'question') {
+    playerState.currentQ = msg;
+    playerState.answered = false;
+    playerState.timerStarted = false;
+    showQuestion(msg);
+    if (msg.timerStarted) startPlayerTimer(msg.duration || 20);
+  }
+
+  if (msg.type === 'question-start') {
+    startPlayerTimer(msg.duration || playerState.currentQ?.duration || 20, msg.remaining);
+  }
+
+  if (msg.type === 'answer-result') {
+    playerState.answered = true;
+    showAnswerResult(msg);
+  }
+
+  if (msg.type === 'reveal') {
+    showReveal(msg);
+    // Update score from broadcast
+    const me = (msg.scores || []).find(s => s.name === playerState.name);
+    if (me) {
+      playerState.score = me.score;
+      document.getElementById('ptScore').textContent = playerState.score;
+    }
+  }
+
+  if (msg.type === 'final') {
+    showPlayerFinal(msg.podium);
+  }
+
+  if (msg.type === 'progress') {
+    // Could show a "X of Y answered" indicator
+  }
+}
+
+function showPlayerScreen(id) {
+  document.querySelectorAll('#appPlayer .screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showQuestion(q) {
+  showPlayerScreen('pScreenAnswer');
+  document.getElementById('pQuestionMeta').textContent = `R${q.round + 1} · ${q.roundName} · Pregunta ${q.qIdx + 1}/${q.qTotal}`;
+
+  const previewEl = document.getElementById('pQuestionPreview');
+  previewEl.textContent = q.text;
+  previewEl.classList.toggle('prompt-style', !!q.promptStyle);
+
+  const c = document.getElementById('pAnswerButtons');
+  c.innerHTML = '';
+  const nOpts = q.options.length;
+  c.className = 'answer-buttons' + (nOpts === 3 ? ' three' : (nOpts === 6 ? ' six' : ''));
+
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'answer-btn';
+    btn.style.background = opt.color;
+    btn.disabled = true;
+    btn.innerHTML = `
+      ${opt.letter ? `<div class="ab-icon">${opt.letter}</div>` : ''}
+      <div>${opt.label}</div>
+      ${opt.hint ? `<div class="ab-hint">${opt.hint}</div>` : ''}
+    `;
+    btn.onclick = () => playerAnswer(i);
+    c.appendChild(btn);
+  });
+
+  if (playerState.timerInterval) clearInterval(playerState.timerInterval);
+  const timerEl = document.getElementById('pTimer');
+  timerEl.className = 'timer-waiting';
+  timerEl.textContent = 'Lee la pregunta · espera a que el facilitador inicie el tiempo';
+}
+
+function startPlayerTimer(duration, remaining) {
+  playerState.timerStarted = true;
+  playerState.timeLeft = remaining != null ? Math.ceil(remaining) : duration;
+
+  document.querySelectorAll('#pAnswerButtons .answer-btn').forEach(b => { b.disabled = false; });
+
+  const timerEl = document.getElementById('pTimer');
+  timerEl.className = '';
+  updatePlayerTimer();
+
+  if (playerState.timerInterval) clearInterval(playerState.timerInterval);
+  playerState.timerInterval = setInterval(() => {
+    playerState.timeLeft--;
+    if (playerState.timeLeft < 0) {
+      clearInterval(playerState.timerInterval);
+      timerEl.textContent = 'Tiempo agotado';
+      return;
+    }
+    updatePlayerTimer();
+  }, 1000);
+}
+
+function updatePlayerTimer() {
+  document.getElementById('pTimer').textContent = playerState.timeLeft + 's para responder';
+}
+
+function playerAnswer(optionIdx) {
+  if (playerState.answered || !playerState.timerStarted) return;
+  playerState.answered = true;
+
+  // Disable all buttons + highlight chosen one
+  const buttons = document.querySelectorAll('#pAnswerButtons .answer-btn');
+  buttons.forEach((b, i) => {
+    b.disabled = true;
+    if (i !== optionIdx) b.classList.add('locked-self');
+  });
+
+  // Send to host
+  try {
+    playerState.conn.send({ type: 'answer', optionIdx });
+  } catch(e) {
+    toast('Error enviando respuesta');
+  }
+}
+
+function showAnswerResult(msg) {
+  // Don't reveal correctness yet — wait for host reveal
+  // Just confirm the answer was registered
+  toast('✓ Respuesta enviada · esperando reveal');
+  // Show a "waiting for reveal" indicator on screen
+  document.getElementById('pTimer').innerHTML = '<span style="color:var(--mint)">✓ Respuesta registrada</span>';
+}
+
+function showReveal(msg) {
+  if (playerState.timerInterval) clearInterval(playerState.timerInterval);
+
+  // Find what we answered
+  const correct = playerState.answered ? wasMyAnswerCorrect(msg) : false;
+  const myPoints = getMyLastPoints();
+
+  showPlayerScreen('pScreenResult');
+
+  if (!playerState.answered) {
+    document.getElementById('pResultEmoji').textContent = '⏰';
+    document.getElementById('pResultTitle').textContent = 'Tiempo agotado';
+    document.getElementById('pResultTitle').className = 'result-title';
+    document.getElementById('pResultPts').textContent = '+0';
+    document.getElementById('pResultSub').textContent = `Respuesta correcta: ${msg.correctLabel}. Esperando siguiente pregunta...`;
+  } else if (correct) {
+    document.getElementById('pResultEmoji').textContent = '🎉';
+    document.getElementById('pResultTitle').textContent = '¡Correcto!';
+    document.getElementById('pResultTitle').className = 'result-title result-correct';
+    document.getElementById('pResultPts').textContent = '+' + myPoints;
+    document.getElementById('pResultSub').textContent = msg.explain || 'Esperando siguiente pregunta...';
+  } else {
+    document.getElementById('pResultEmoji').textContent = '😬';
+    document.getElementById('pResultTitle').textContent = 'No fue esta vez';
+    document.getElementById('pResultTitle').className = 'result-title result-wrong';
+    document.getElementById('pResultPts').textContent = '+0';
+    document.getElementById('pResultSub').textContent = `Respuesta correcta: ${msg.correctLabel}. ${msg.explain || ''}`;
+  }
+}
+
+function wasMyAnswerCorrect(revealMsg) {
+  // Check via score change or we'd need to track our chosen idx
+  // Simpler: we stored playerState.lastAnswerIdx
+  return playerState.lastAnswerIdx === revealMsg.correctIdx;
+}
+function getMyLastPoints() { return playerState.lastPoints || 0; }
+
+// Patch playerAnswer to store last answer
+const _originalAnswer = playerAnswer;
+playerAnswer = function(idx) {
+  playerState.lastAnswerIdx = idx;
+  _originalAnswer(idx);
+};
+
+// Patch showAnswerResult to store points
+const _origAnsRes = showAnswerResult;
+showAnswerResult = function(msg) {
+  playerState.lastPoints = msg.points;
+  _origAnsRes(msg);
+};
+
+function showPlayerFinal(podium) {
+  showPlayerScreen('pScreenResult');
+  const myPlace = podium.findIndex(p => p.name === playerState.name);
+  const myMedal = myPlace === 0 ? '🥇' : myPlace === 1 ? '🥈' : myPlace === 2 ? '🥉' : '🏅';
+  document.getElementById('pResultEmoji').textContent = myMedal;
+  document.getElementById('pResultTitle').textContent = myPlace === 0 ? '¡Ganaron!' : `${myPlace + 1}° lugar`;
+  document.getElementById('pResultTitle').className = 'result-title ' + (myPlace === 0 ? 'result-correct' : '');
+  document.getElementById('pResultPts').textContent = playerState.score + ' pts';
+  document.getElementById('pResultSub').textContent = 'Fin del Quiz. ¡Gracias por jugar!';
+}
+
+// ═════════════════════════════════════════════════════
+// ═══ RESILIENCE: error recovery, idle timeouts, persistence ═══
+// ═════════════════════════════════════════════════════
+
+// ─── Track host activity (resets idle timer on any host action) ───
+let lastHostActivity = Date.now();
+function touchHostActivity() { lastHostActivity = Date.now(); }
+['click', 'keydown'].forEach(ev => {
+  document.addEventListener(ev, () => { if (!isPlayerMode) touchHostActivity(); }, { passive: true });
+});
+
+// ─── BEFOREUNLOAD: warn if leaving with active room/game ───
+window.addEventListener('beforeunload', (e) => {
+  const hostHasGame = hostState.peer && hostState.roomCode && hostState.players && hostState.players.size > 0;
+  const playerInGame = playerState.conn && playerState.conn.open;
+  if (hostHasGame || playerInGame) {
+    e.preventDefault();
+    e.returnValue = '¿Cerrar la página? Se perderá la conexión.';
+    return e.returnValue;
+  }
+});
+
+// ─── VISIBILITY: handle tab hide/show, reconnect on return ───
+let hiddenSince = null;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenSince = Date.now();
+  } else {
+    if (hiddenSince) {
+      const awayMs = Date.now() - hiddenSince;
+      dbg(`👁 Pestaña visible tras ${Math.round(awayMs/1000)}s ausente`);
+      // Attempt reconnect if disconnected
+      try {
+        if (hostState.peer && hostState.peer.disconnected && !hostState.peer.destroyed) {
+          dbg('Reconectando host...', '#fa0');
+          hostState.peer.reconnect();
+        }
+      } catch(e) { dbg('Host reconnect falló: ' + e.message, '#f44'); }
+      try {
+        if (playerState.peer && playerState.peer.disconnected && !playerState.peer.destroyed) {
+          dbg('Reconectando jugador...', '#fa0');
+          playerState.peer.reconnect();
+        }
+      } catch(e) { dbg('Player reconnect falló: ' + e.message, '#f44'); }
+    }
+    hiddenSince = null;
+  }
+});
+
+// ─── AUTO-CLOSE idle room after 90 min of no activity ───
+setInterval(() => {
+  if (!hostState.peer || !hostState.roomCode) return;
+  const idleMin = (Date.now() - lastHostActivity) / 60000;
+  if (idleMin > 90) {
+    dbg('⏰ Sala inactiva 90+ min, cerrando', '#fa0');
+    try {
+      broadcastAll({ type: 'room-closed', reason: 'Sala cerrada por inactividad de 90 minutos' });
+    } catch(e) {}
+    setTimeout(() => {
+      try { hostState.peer.destroy(); } catch(e) {}
+      hostState.peer = null;
+      hostState.roomCode = null;
+      toast('Sala cerrada por inactividad');
+    }, 1000);
+  }
+}, 60000);
+
+// ─── PERSIST host state every 5 seconds (recovery on accidental reload) ───
+function persistHostState() {
+  if (!hostState.roomCode || isPlayerMode) return;
+  try {
+    const snapshot = {
+      roomCode: hostState.roomCode,
+      playerCount: hostState.players ? hostState.players.size : 0,
+      currentRound: hostState.currentRound,
+      currentQuestion: hostState.currentQuestion,
+      screen: hostState.screen,
+      timestamp: Date.now(),
+    };
+    localStorage.setItem('matchia-host-state', JSON.stringify(snapshot));
+  } catch(e) { /* ignore */ }
+}
+setInterval(persistHostState, 5000);
+
+// ─── BROADCAST-ALL safe wrapper (handles dead connections) ───
+const _origBroadcast = (typeof broadcastAll === 'function') ? broadcastAll : null;
+function safeBroadcast(msg) {
+  if (!hostState.players) return;
+  hostState.players.forEach(p => {
+    try {
+      if (p.conn && p.conn.open) p.conn.send(msg);
+    } catch(e) { /* connection dead, ignore */ }
+  });
+}
+// Override broadcastAll if it exists
+if (typeof broadcastAll === 'function') {
+  window.broadcastAll = safeBroadcast;
+}
+
+// ─── SAFE message handler (catches corrupted messages) ───
+const _origHandlePlayerMessage = (typeof handlePlayerMessage === 'function') ? handlePlayerMessage : null;
+if (_origHandlePlayerMessage) {
+  window.handlePlayerMessage = function(conn, msg) {
+    try {
+      if (!msg || typeof msg !== 'object' || !msg.type) {
+        dbg('⚠ Mensaje inválido ignorado', '#fa0');
+        return;
+      }
+      _origHandlePlayerMessage(conn, msg);
+    } catch(e) {
+      dbg('✗ Error procesando mensaje: ' + e.message, '#f44');
+      console.error('Message handler error:', e);
+    }
+  };
+}
+
+const _origHandleHostMessage = (typeof handleHostMessage === 'function') ? handleHostMessage : null;
+if (_origHandleHostMessage) {
+  window.handleHostMessage = function(msg) {
+    try {
+      if (!msg || typeof msg !== 'object' || !msg.type) return;
+      if (msg.type === 'room-closed') {
+        // Host closed the room
+        document.getElementById('pJoinStatus').textContent = '⚠ ' + (msg.reason || 'El facilitador cerró la sala');
+        document.getElementById('pJoinStatus').style.color = 'var(--red)';
+        showPlayerScreen('pScreenWaiting');
+        document.getElementById('pWaitEmoji').textContent = '👋';
+        document.getElementById('pWaitTitle').textContent = 'Sala cerrada';
+        document.getElementById('pWaitMsg').textContent = msg.reason || 'El facilitador cerró la sala. Gracias por jugar.';
+        return;
+      }
+      _origHandleHostMessage(msg);
+    } catch(e) {
+      dbg('✗ Error procesando mensaje del host: ' + e.message, '#f44');
+      console.error('Host message handler error:', e);
+    }
+  };
+}
+
+// ─── GLOBAL ERROR HANDLERS already declared earlier (window.error, unhandledrejection) ───
+
+// ─── OFFER RECOVERY on load if recent state exists ───
+window.addEventListener('load', () => {
+  if (isPlayerMode) return;
+  try {
+    const raw = localStorage.getItem('matchia-host-state');
+    if (!raw) return;
+    const snap = JSON.parse(raw);
+    if (!snap.roomCode || !snap.playerCount) {
+      localStorage.removeItem('matchia-host-state');
+      return;
+    }
+    const ageMin = (Date.now() - (snap.timestamp || 0)) / 60000;
+    if (ageMin > 30) {
+      localStorage.removeItem('matchia-host-state');
+      return;
+    }
+    const banner = document.createElement('div');
+    banner.style.cssText = 'position:fixed;top:74px;left:50%;transform:translateX(-50%);z-index:90;background:rgba(11,11,35,0.97);border:1px solid var(--gold);padding:12px 16px;border-radius:12px;max-width:90vw;box-shadow:0 12px 40px rgba(0,0,0,0.5);display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px';
+    banner.innerHTML = `
+      <span style="color:var(--gold);font-weight:700">🔄 Sala anterior:</span>
+      <span style="color:var(--cream)">${snap.roomCode} · ${snap.playerCount} grupos · hace ${Math.round(ageMin)} min</span>
+      <button id="recoveryDiscard" style="padding:6px 12px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.2);color:var(--cream);cursor:pointer;font-family:inherit;font-size:11px">Descartar</button>
+    `;
+    document.body.appendChild(banner);
+    document.getElementById('recoveryDiscard').onclick = () => {
+      localStorage.removeItem('matchia-host-state');
+      banner.remove();
+    };
+    setTimeout(() => { try { banner.remove(); } catch(e) {} }, 20000);
+  } catch(e) {}
+});
+
+// ═════════════════════════════════════════════════════
+// ═══ ROUTING (executed last, after all declarations) ═══
+// ═════════════════════════════════════════════════════
+dbg('Routing: ' + (isPlayerMode ? 'PLAYER mode' : 'HOST mode'));
+if (isPlayerMode) {
+  document.getElementById('appHost').classList.add('hidden');
+  document.getElementById('appPlayer').classList.remove('hidden');
+  initPlayer(joinCode);
+} else {
+  initHost();
+}
+</script>
+</body>
+</html>
